@@ -18,7 +18,6 @@ description = ('Confidence Construtora: obras de construção, reforma e infraes
 raw_cover = next((w.get('cover') for w in works if w.get('cover')), 'assets/branding/logo-confidence-horizontal.png')
 from urllib.parse import urljoin,quote
 cover = urljoin(url, quote(str(raw_cover),safe='/:?=&%#'))
-# Older records contain github.io media URLs; those are valid media resources, not the page canonical.
 logo = url + 'assets/branding/logo-confidence-horizontal.png'
 
 schema = [
