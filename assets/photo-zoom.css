@@ -1,6 +1,6 @@
 [data-photo-zoom] { position: relative; }
 [data-zoom-active] { touch-action: none !important; cursor: crosshair; }
-[data-zoom-active] > img { transform: none !important; filter: none !important; }
+[data-photo-zoom]:hover > img, [data-zoom-active] > img { transform: none !important; filter: none !important; }
 .photo-zoom-toggle {
   position: absolute;
   z-index: 5;
@@ -31,9 +31,13 @@
   pointer-events: none;
 }
 .photo-zoom-lens[hidden] { display: none; }
-.service-record-viewport.is-adjusting .photo-zoom-toggle,
-.service-record-viewport.is-adjusting .photo-zoom-lens { display: none; }
 .static-photo-zoom > img { display: block; }
 .static-photo-zoom:has(> .hero) { margin-top: 26px; }
 .static-photo-zoom > .hero { margin-top: 0; }
-body.cms-editing .service-record-viewport > .photo-zoom-toggle { right: 56px; }
+@media (hover: hover) and (pointer: fine) {
+  [data-photo-zoom]:hover { cursor: zoom-in; }
+  .photo-zoom-toggle:not(:focus-visible):not([aria-pressed="true"]) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}

@@ -2147,6 +2147,8 @@
   </style>
   <link rel="stylesheet" href="assets/photo-zoom.css">
   <script type="module" src="assets/photo-zoom.js"></script>
+  <link rel="stylesheet" href="assets/project-tabs.css">
+  <script type="module" src="assets/project-tabs.js"></script>
 </head>
 <body>
   <site-shell></site-shell>
@@ -4228,7 +4230,7 @@
 
     function cmsElementSignature(el) {
       if (!el || el.nodeType !== 1) return '';
-      if (el.id) return `${el.tagName.toLowerCase()}#${el.id}`;
+      if (el.id && el.id!=='project-overview') return `${el.tagName.toLowerCase()}#${el.id}`;
       for (const name of ['data-work','data-work-link','data-city','data-section','name','aria-label']) {
         const value = el.getAttribute?.(name);
         if (value) return `${el.tagName.toLowerCase()}[${name}=${normalizeName(value).replace(/[^a-z0-9_-]+/g,'-').slice(0,64)}]`;
@@ -5190,7 +5192,10 @@
 
     class WorkDetail extends HTMLElement {
       static get observedAttributes(){ return ['slug']; }
-      attributeChangedCallback(){ if(this.isConnected) this.render(); }
+      attributeChangedCallback(name, before, after){
+        if(before!==after) this.projectTab='overview';
+        if(this.isConnected) this.render();
+      }
       connectedCallback(){
         this.carouselIndices=new Map();
         this.positionTarget=null;
@@ -5205,6 +5210,7 @@
           SITE_DATA.works=WORKS;cmsState.content.works=WORKS;
           this.render();cmsEditor?.updateSaveFooter();cmsQueueLocalPersist();
         });
+        this.addEventListener('project-tab-change',e=>{this.projectTab=e.detail;});
         this.addEventListener('click',e=>{
           if(e.target.closest('[data-cms-order-handle]'))return;
           const crud=e.target.closest('[data-cms-card-add],[data-cms-card-edit],[data-cms-card-remove]');
@@ -5240,7 +5246,8 @@
           if(remove) { e.preventDefault(); this.removeRecord(remove.dataset.cmsRecordRemove); return; }
           if(e.target.closest('[data-back]')) { navigateHome('obras'); return; }
           if(e.target.closest('[data-services-jump]')) {
-            this.querySelector('#execucao')?.scrollIntoView({behavior:'smooth',block:'start'});
+            this.querySelector('[data-project-tab="activities"]')?.click();
+            this.querySelector('.detail-route')?.scrollTo(0,0);
             return;
           }
           if(e.target.closest('[data-contact]')) { navigateHome('contato'); return; }
@@ -5383,7 +5390,7 @@
       }
       carouselPointerDown(e){
         const viewport=e.target.closest('[data-record-carousel-viewport]');
-        if(!viewport || viewport.hasAttribute('data-zoom-active') || e.target.closest('button,input') || this.pointerGesture)return;
+        if(!viewport || e.target.closest('button,input') || this.pointerGesture)return;
         const id=viewport.dataset.recordCarouselViewport,index=this.selectedIndex(id);
         const adjusting=viewport.classList.contains('is-adjusting') && !!cmsState.token;
         if(!adjusting && e.pointerType==='mouse')return;
@@ -5622,8 +5629,13 @@
         const draftTitle=draft?.title || '';
         const draftDescription=draft?.description || '';
         const draftImages=draft?.imagePreviews || [];
-        this.innerHTML=`<main class="detail-route">
-          <section class="detail-workspace">
+        const showActivities=this.projectTab==='activities';
+        this.innerHTML=`<main class="detail-route" data-project-tabs>
+          <div class="project-tabs" role="tablist" aria-label="Conteúdo da obra" hidden>
+            <button type="button" id="project-tab-overview" role="tab" data-project-tab="overview" aria-controls="project-overview" aria-selected="${!showActivities}">Visão geral</button>
+            <button type="button" id="project-tab-activities" role="tab" data-project-tab="activities" aria-controls="execucao" aria-selected="${showActivities}">Atividades executadas</button>
+          </div>
+          <section class="detail-workspace" id="project-overview" role="tabpanel" aria-labelledby="project-tab-overview" data-project-pane="overview" ${showActivities?'hidden':''}>
             <div class="detail-gallery-panel" aria-label="Galeria de imagens da obra">
               <div class="detail-gallery-grid">
                 ${gallery.map((src,i)=>`<figure class="detail-gallery-item" data-photo-zoom><img src="${escapeHTML(src)}" alt="${escapeHTML(work.name)} — foto ${i+1}" fetchpriority="${i===0?'high':'auto'}"><span class="detail-gallery-index">${String(i+1).padStart(2,'0')}</span></figure>`).join('')}
@@ -5645,17 +5657,14 @@
                   <strong>Registros da execução</strong>
                   <span>${activities.length} atividades</span>
                 </div>
-                <div class="detail-service-preview-list">
-                  ${activities.slice(0,3).map((activity,i)=>`<div class="detail-service-preview-item"><span>${String(i+1).padStart(2,'0')}</span><strong>${escapeHTML(activity.description)}</strong></div>`).join('')}
-                </div>
-                <button class="detail-services-jump" data-services-jump><span>Percorrer registros da obra</span><span>↓</span></button>
+                <button class="detail-services-jump" data-services-jump><span>Ver atividades executadas</span><span aria-hidden="true">→</span></button>
               </section>
 
               <div class="detail-sidebar-foot">Confidence Construtora · Engenharia que deixa marca</div>
             </aside>
           </section>
 
-          <section class="work-gallery-section" aria-label="Galeria complementar da obra">
+          <section class="work-gallery-section" aria-label="Galeria complementar da obra" data-project-pane="overview" ${showActivities?'hidden':''}>
             <header class="work-gallery-head"><div class="eyebrow">Galeria da obra</div><h2>Imagens complementares</h2></header>
             <div class="work-gallery-list">
               ${(work.gallery||[]).map((url,i)=>`<figure class="work-gallery-card"><img src="${escapeHTML(url)}" alt="${escapeHTML(work.name)} — galeria ${i+1}" loading="lazy"><button type="button" data-work-gallery-remove="${i}" aria-label="Remover imagem da galeria">×</button></figure>`).join('')}
@@ -5664,7 +5673,7 @@
             </div>
           </section>
 
-          <section class="detail-execution" id="execucao" aria-labelledby="execution-title">
+          <section class="detail-execution" id="execucao" role="tabpanel" aria-labelledby="project-tab-activities" data-project-pane="activities" ${showActivities?'':'hidden'}>
             <div class="detail-execution-inner">
               <header class="detail-execution-head">
                 <div>
@@ -5725,7 +5734,7 @@
                     </div>
                     <figure class="service-journey-visual">
                       <div class="service-record-carousel" data-record-carousel="${escapeHTML(activity.id)}" role="group" aria-label="Fotos do registro ${i+1}: ${escapeHTML(activity.title)}">
-                        <div class="service-record-viewport" ${(activity.images||[]).length?'data-photo-zoom':''} data-record-carousel-viewport="${escapeHTML(activity.id)}" tabindex="0" aria-label="Imagem principal. Use as setas para navegar pelas fotos.">
+                        <div class="service-record-viewport" data-record-carousel-viewport="${escapeHTML(activity.id)}" tabindex="0" aria-label="Imagem principal. Use as setas para navegar pelas fotos.">
                           ${(activity.images||[]).length ? (activity.images||[]).map((src,j)=>`<div class="service-record-slide${j===(this.selectedIndex(activity.id))?' is-active':''}" data-record-slide="${j}" aria-hidden="${j!==this.selectedIndex(activity.id)}"><img src="${escapeHTML(src)}" alt="${escapeHTML(work.name)}: ${escapeHTML(activity.title)}, foto ${j+1}" style="object-position:${clampImagePosition(activity.imagePositions?.[j]?.x)}% ${clampImagePosition(activity.imagePositions?.[j]?.y)}%" loading="lazy"><button class="cms-record-image-remove" type="button" data-record-extra-remove="${escapeHTML(activity.id)}" data-record-extra-index="${j}" aria-label="Remover foto ${j+1}">×</button></div>`).join('') : `<div class="service-record-empty">Nenhuma imagem neste registro</div>`}
                           ${(activity.images||[]).length>1?`<button class="service-record-nav prev" type="button" data-record-carousel-nav="${escapeHTML(activity.id)}" data-direction="-1" aria-label="Foto anterior">‹</button><button class="service-record-nav next" type="button" data-record-carousel-nav="${escapeHTML(activity.id)}" data-direction="1" aria-label="Próxima foto">›</button>`:''}
                           <span class="service-record-count" data-record-carousel-count aria-live="polite">${(activity.images||[]).length?this.selectedIndex(activity.id)+1:0} / ${(activity.images||[]).length}</span>

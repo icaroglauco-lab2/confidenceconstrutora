@@ -20,10 +20,11 @@ function mount(host) {
 
   let x = .5;
   let y = .5;
+  let hovered = false;
   const active = () => host.hasAttribute('data-zoom-active');
   function draw() {
-    const photo = host.querySelector('.service-record-slide.is-active img, :scope > img');
-    lens.hidden = !active() || !photo?.naturalWidth;
+    const photo = host.querySelector(':scope > img');
+    lens.hidden = !(active() || hovered) || !photo?.naturalWidth;
     if (lens.hidden) return;
     const box = photo.getBoundingClientRect();
     const frame = host.getBoundingClientRect();
@@ -50,7 +51,8 @@ function mount(host) {
     draw();
   }
   function point(event) {
-    if (!active() || event.target.closest('button')) return;
+    if (event.pointerType==='mouse') hovered = !event.target.closest('button');
+    if (!(active() || hovered) || event.target.closest('button')) { draw(); return; }
     const box = host.getBoundingClientRect();
     const clamp = value => Math.min(1, Math.max(0, value));
     x = clamp((event.clientX - box.left) / box.width);
@@ -59,7 +61,12 @@ function mount(host) {
   }
 
   button.addEventListener('click', () => setActive(!active()));
+  host.addEventListener('pointerenter', point);
   host.addEventListener('pointermove', point);
+  host.addEventListener('pointerleave',()=>{
+    hovered=false;
+    draw();
+  });
   host.addEventListener('pointerdown', event => {
     if (active() && event.pointerType !== 'mouse' && !event.target.closest('button')) {
       host.setPointerCapture(event.pointerId);
@@ -81,12 +88,7 @@ function mount(host) {
   });
   host.addEventListener('load', draw, true);
   host.addEventListener('error', draw, true);
-  if (host.matches('.service-record-viewport')) {
-    new MutationObserver(() => {
-      if (active() && host.classList.contains('is-adjusting')) setActive(false);
-      else if (active()) draw();
-    }).observe(host, { subtree:true, attributes:true, attributeFilter:['aria-hidden','class'] });
-  }
+
 }
 
 function scan(node) {

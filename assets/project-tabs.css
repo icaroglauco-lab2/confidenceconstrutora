@@ -1,0 +1,25 @@
+[data-project-pane][hidden], .project-tabs[hidden] { display: none !important; }
+.project-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 14px clamp(14px, 3vw, 40px);
+  background: #f7fafc;
+  border-bottom: 1px solid #cddce6;
+}
+.project-tabs button {
+  min-height: 44px;
+  padding: 6px clamp(10px, 2vw, 20px);
+  border: 1px solid #9db3c4;
+  border-radius: 7px;
+  background: white;
+  color: #082d4c;
+  font: 700 14px/1.25 Inter, "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+.project-tabs button[aria-selected="true"] {
+  border-color: #082d4c;
+  background: #082d4c;
+  color: white;
+}
+.project-tabs button:focus-visible { outline: 2px solid #105584; outline-offset: 3px; }
+.static-project-tabs { margin-top: 24px; padding-inline: 0; }

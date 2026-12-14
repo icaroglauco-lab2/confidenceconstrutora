@@ -53,6 +53,8 @@ def head(title,description,url,cover,kind='website',schema=None,preload=''):
 {f'<link rel="preload" as="image" href="{esc(preload)}" fetchpriority="high">' if preload else ''}
 <link rel="stylesheet" href="/assets/photo-zoom.css">
 <script type="module" src="/assets/photo-zoom.js"></script>
+<link rel="stylesheet" href="/assets/project-tabs.css">
+<script type="module" src="/assets/project-tabs.js"></script>
 <meta property="og:type" content="{esc(kind)}"><meta property="og:locale" content="pt_BR">
 <meta property="og:site_name" content="{esc(name)}"><meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc(description)}"><meta property="og:url" content="{esc(url)}">
@@ -127,12 +129,16 @@ for w in works:
         {'@type':'ListItem','position':3,'name':title,'item':url}]}]
     imgtag=f'<div class="static-photo-zoom" data-photo-zoom><img class="hero" src="{esc(cover)}" alt="{esc(title)} em {esc(city)}" fetchpriority="high"></div>' if cover else ''
     activity_markup='<ul class="list">'+''.join(f'<li>{esc(x)}</li>' for x in descriptions)+'</ul>' if descriptions else '<p>Consulte a página interativa para ver os registros disponíveis desta obra.</p>'
-    more_photos=''.join(f'<div class="static-photo-zoom" data-photo-zoom><img src="{esc(src)}" loading="lazy" alt="{esc(title)} — fotografia {i+1}"></div>' for i,src in enumerate(photos[:12]))
-    body=(f'<main><div class="eyebrow">Obras · {esc(city)} · {esc(state)}</div>'
-          f'<h1>{esc(title)}</h1><p class="lead">{esc(summary)}</p>{imgtag}'
+    more_photos=''.join(f'<img src="{esc(src)}" loading="lazy" alt="{esc(title)} — fotografia {i+1}">' for i,src in enumerate(photos[:12]))
+    body=(f'<main data-project-tabs><div class="eyebrow">Obras · {esc(city)} · {esc(state)}</div>'
+          f'<h1>{esc(title)}</h1><p class="lead">{esc(summary)}</p>'
+          '<div class="project-tabs static-project-tabs" role="tablist" aria-label="Conteúdo da obra" hidden>'
+          '<button type="button" id="project-tab-overview" role="tab" data-project-tab="overview" aria-controls="project-overview" aria-selected="true">Visão geral</button>'
+          '<button type="button" id="project-tab-activities" role="tab" data-project-tab="activities" aria-controls="execucao" aria-selected="false">Atividades executadas</button></div>'
+          f'<section id="project-overview" role="tabpanel" aria-labelledby="project-tab-overview" data-project-pane="overview">{imgtag}'
           f'<p><a class="cta" href="/#/obra/{esc(slug)}">Abrir galeria interativa e registros</a></p>'
-          f'<section><h2>Atividades e serviços documentados</h2>{activity_markup}</section>'
-          f'<section><h2>Registros fotográficos</h2><div class="photogrid">{more_photos}</div></section></main>')
+          f'<section><h2>Registros fotográficos</h2><div class="photogrid">{more_photos}</div></section></section>'
+          f'<section id="execucao" role="tabpanel" aria-labelledby="project-tab-activities" data-project-pane="activities"><h2>Atividades executadas</h2>{activity_markup}</section></main>')
     target=work_dir/slug
     target.mkdir(parents=True,exist_ok=True)
     (target/'index.html').write_text(head(title+f' em {city} | Confidence Construtora',summary,url,image,schema=ld,preload=cover)+body+foot(),encoding='utf-8')
