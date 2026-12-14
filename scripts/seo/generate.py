@@ -51,8 +51,8 @@ def head(title,description,url,cover,kind='website',schema=None,preload=''):
 <meta name="robots" content="index,follow,max-image-preview:large"><link rel="canonical" href="{esc(url)}">
 <link rel="icon" href="/assets/branding/logo-confidence-compacta.svg" type="image/svg+xml">
 {f'<link rel="preload" as="image" href="{esc(preload)}" fetchpriority="high">' if preload else ''}
-<link rel="stylesheet" href="/assets/photo-zoom.css">
-<script type="module" src="/assets/photo-zoom.js"></script>
+<link rel="stylesheet" href="/assets/photo-zoom.css?v=2">
+<script type="module" src="/assets/photo-zoom.js?v=2"></script>
 <link rel="stylesheet" href="/assets/project-tabs.css">
 <script type="module" src="/assets/project-tabs.js"></script>
 <meta property="og:type" content="{esc(kind)}"><meta property="og:locale" content="pt_BR">
@@ -114,11 +114,13 @@ for w in works:
             au=absolute_asset(u)
             if au and au not in photos: photos.append(au)
     # Only real photos; no invented dates, clients, status, or certifications.
-    descriptions=[]
+    records=[]
     for activity in activities[:20]:
         if not isinstance(activity,dict): continue
         desc=safe_text(activity.get('description') or activity.get('title'),400)
-        if desc: descriptions.append(desc)
+        images = [absolute_asset(src) for src in (activity.get('images') or [activity.get('image')])]
+        if desc or any(images):
+            records.append((desc, [src for src in images if src]))
     ld=[
       {'@context':'https://schema.org','@type':'WebPage','name':title+' — '+city,
        'url':url,'inLanguage':'pt-BR','description':summary,
@@ -127,9 +129,14 @@ for w in works:
         {'@type':'ListItem','position':1,'name':'Início','item':BASE},
         {'@type':'ListItem','position':2,'name':'Obras','item':BASE+'obras/'},
         {'@type':'ListItem','position':3,'name':title,'item':url}]}]
-    imgtag=f'<div class="static-photo-zoom" data-photo-zoom><img class="hero" src="{esc(cover)}" alt="{esc(title)} em {esc(city)}" fetchpriority="high"></div>' if cover else ''
-    activity_markup='<ul class="list">'+''.join(f'<li>{esc(x)}</li>' for x in descriptions)+'</ul>' if descriptions else '<p>Consulte a página interativa para ver os registros disponíveis desta obra.</p>'
-    more_photos=''.join(f'<img src="{esc(src)}" loading="lazy" alt="{esc(title)} — fotografia {i+1}">' for i,src in enumerate(photos[:12]))
+    imgtag=f'<div class="static-photo-zoom" data-photo-zoom data-gallery-photo><img class="hero" src="{esc(cover)}" alt="{esc(title)} em {esc(city)}" fetchpriority="high"></div>' if cover else ''
+    activity_markup='<ul class="list">'+''.join(
+        f'<li>{esc(desc)}<div class="photogrid">'+''.join(
+            f'<div class="static-photo-zoom" data-photo-zoom data-gallery-photo><img src="{esc(src)}" loading="lazy" alt="{esc(title)} — registro {i+1}, foto {j+1}"></div>'
+            for j,src in enumerate(images))+'</div></li>'
+        for i,(desc,images) in enumerate(records)
+    )+'</ul>' if records else '<p>Consulte a página interativa para ver os registros disponíveis desta obra.</p>'
+    more_photos=''.join(f'<div class="static-photo-zoom" data-gallery-photo><img src="{esc(src)}" loading="lazy" alt="{esc(title)} — fotografia {i+1}"></div>' for i,src in enumerate(photos[:12]))
     body=(f'<main data-project-tabs><div class="eyebrow">Obras · {esc(city)} · {esc(state)}</div>'
           f'<h1>{esc(title)}</h1><p class="lead">{esc(summary)}</p>'
           '<div class="project-tabs static-project-tabs" role="tablist" aria-label="Conteúdo da obra" hidden>'

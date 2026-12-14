@@ -1697,8 +1697,8 @@
     .work-gallery-list {display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;}
     .work-gallery-card {position:relative;overflow:hidden;min-height:165px;aspect-ratio:4/3;margin:0;border-radius:16px;background:#d9e8f1;}
     .work-gallery-card img {width:100%;height:100%;object-fit:cover;}
-    .work-gallery-card button {position:absolute;top:8px;right:8px;border:0;border-radius:50%;width:28px;height:28px;background:white;color:var(--blue-dark);cursor:pointer;display:none;}
-    body.cms-editing .work-gallery-card button{display:block;}
+    .work-gallery-card button[data-work-gallery-remove] {position:absolute;top:8px;right:8px;border:0;border-radius:50%;width:28px;height:28px;background:white;color:var(--blue-dark);cursor:pointer;display:none;}
+    body.cms-editing .work-gallery-card button[data-work-gallery-remove]{display:block;}
     .work-gallery-add {min-height:165px;border:2px dashed #91b5ca;border-radius:16px;background:#f0f7fb;color:var(--blue-dark);cursor:pointer;display:none;place-content:center;text-align:center;padding:16px;gap:9px;}
     body.cms-editing .work-gallery-add {display:grid;}
     .work-gallery-add:hover {background:#dcecf6;border-color:var(--blue);}
@@ -2145,8 +2145,8 @@
       .hero .hero-identity-stage { margin-bottom:clamp(36px, 7vh, 72px); }
     }
   </style>
-  <link rel="stylesheet" href="assets/photo-zoom.css">
-  <script type="module" src="assets/photo-zoom.js"></script>
+  <link rel="stylesheet" href="assets/photo-zoom.css?v=2">
+  <script type="module" src="assets/photo-zoom.js?v=2"></script>
   <link rel="stylesheet" href="assets/project-tabs.css">
   <script type="module" src="assets/project-tabs.js"></script>
 </head>
@@ -5390,7 +5390,7 @@
       }
       carouselPointerDown(e){
         const viewport=e.target.closest('[data-record-carousel-viewport]');
-        if(!viewport || e.target.closest('button,input') || this.pointerGesture)return;
+        if(!viewport || viewport.hasAttribute('data-zoom-active') || e.target.closest('button,input') || this.pointerGesture)return;
         const id=viewport.dataset.recordCarouselViewport,index=this.selectedIndex(id);
         const adjusting=viewport.classList.contains('is-adjusting') && !!cmsState.token;
         if(!adjusting && e.pointerType==='mouse')return;
@@ -5638,7 +5638,7 @@
           <section class="detail-workspace" id="project-overview" role="tabpanel" aria-labelledby="project-tab-overview" data-project-pane="overview" ${showActivities?'hidden':''}>
             <div class="detail-gallery-panel" aria-label="Galeria de imagens da obra">
               <div class="detail-gallery-grid">
-                ${gallery.map((src,i)=>`<figure class="detail-gallery-item" data-photo-zoom><img src="${escapeHTML(src)}" alt="${escapeHTML(work.name)} — foto ${i+1}" fetchpriority="${i===0?'high':'auto'}"><span class="detail-gallery-index">${String(i+1).padStart(2,'0')}</span></figure>`).join('')}
+                ${gallery.map((src,i)=>`<figure class="detail-gallery-item" data-photo-zoom data-gallery-photo><img src="${escapeHTML(src)}" alt="${escapeHTML(work.name)} — foto ${i+1}" fetchpriority="${i===0?'high':'auto'}"><span class="detail-gallery-index">${String(i+1).padStart(2,'0')}</span></figure>`).join('')}
               </div>
             </div>
             <aside class="detail-sidebar" aria-label="Informações da obra">
@@ -5667,7 +5667,7 @@
           <section class="work-gallery-section" aria-label="Galeria complementar da obra" data-project-pane="overview" ${showActivities?'hidden':''}>
             <header class="work-gallery-head"><div class="eyebrow">Galeria da obra</div><h2>Imagens complementares</h2></header>
             <div class="work-gallery-list">
-              ${(work.gallery||[]).map((url,i)=>`<figure class="work-gallery-card"><img src="${escapeHTML(url)}" alt="${escapeHTML(work.name)} — galeria ${i+1}" loading="lazy"><button type="button" data-work-gallery-remove="${i}" aria-label="Remover imagem da galeria">×</button></figure>`).join('')}
+              ${(work.gallery||[]).map((url,i)=>`<figure class="work-gallery-card" data-gallery-photo><img src="${escapeHTML(url)}" alt="${escapeHTML(work.name)} — galeria ${i+1}" loading="lazy"><button type="button" data-work-gallery-remove="${i}" aria-label="Remover imagem da galeria">×</button></figure>`).join('')}
               <button class="work-gallery-add" type="button" data-work-gallery-add><strong>+ Adicionar fotos</strong><span>Clique ou arraste imagens para a galeria</span></button>
               <input type="file" accept="image/*" multiple hidden data-work-gallery-input>
             </div>
@@ -5734,7 +5734,7 @@
                     </div>
                     <figure class="service-journey-visual">
                       <div class="service-record-carousel" data-record-carousel="${escapeHTML(activity.id)}" role="group" aria-label="Fotos do registro ${i+1}: ${escapeHTML(activity.title)}">
-                        <div class="service-record-viewport" data-record-carousel-viewport="${escapeHTML(activity.id)}" tabindex="0" aria-label="Imagem principal. Use as setas para navegar pelas fotos.">
+                        <div class="service-record-viewport" ${(activity.images||[]).length?'data-photo-zoom data-gallery-carousel':''} data-record-carousel-viewport="${escapeHTML(activity.id)}" tabindex="0" aria-label="Imagem principal. Use as setas para navegar pelas fotos.">
                           ${(activity.images||[]).length ? (activity.images||[]).map((src,j)=>`<div class="service-record-slide${j===(this.selectedIndex(activity.id))?' is-active':''}" data-record-slide="${j}" aria-hidden="${j!==this.selectedIndex(activity.id)}"><img src="${escapeHTML(src)}" alt="${escapeHTML(work.name)}: ${escapeHTML(activity.title)}, foto ${j+1}" style="object-position:${clampImagePosition(activity.imagePositions?.[j]?.x)}% ${clampImagePosition(activity.imagePositions?.[j]?.y)}%" loading="lazy"><button class="cms-record-image-remove" type="button" data-record-extra-remove="${escapeHTML(activity.id)}" data-record-extra-index="${j}" aria-label="Remover foto ${j+1}">×</button></div>`).join('') : `<div class="service-record-empty">Nenhuma imagem neste registro</div>`}
                           ${(activity.images||[]).length>1?`<button class="service-record-nav prev" type="button" data-record-carousel-nav="${escapeHTML(activity.id)}" data-direction="-1" aria-label="Foto anterior">‹</button><button class="service-record-nav next" type="button" data-record-carousel-nav="${escapeHTML(activity.id)}" data-direction="1" aria-label="Próxima foto">›</button>`:''}
                           <span class="service-record-count" data-record-carousel-count aria-live="polite">${(activity.images||[]).length?this.selectedIndex(activity.id)+1:0} / ${(activity.images||[]).length}</span>
