@@ -2295,7 +2295,8 @@
       function backgroundUrl(el){
         const value=getComputedStyle(el).backgroundImage;
         const found=[...value.matchAll(urlPattern)].map(m=>(m[1]||m[2]||m[3]||'').trim());
-        return found.find(u=>isWebUrl(u))||null;
+        return found.find(u=>isWebUrl(u) ||
+          (el.classList.contains('hero-slide') && /^(?:blob:|data:image\/)/i.test(u)))||null;
       }
       function watchBackground(el){
         const source=backgroundUrl(el);
@@ -2305,7 +2306,7 @@
         if(old){clear(old);old.loader&&(old.loader.onload=old.loader.onerror=null);removeRetryControl(old);}
         const s={original:source,lastSet:source,tries:0,started:false,timeout:null,delay:null,control:null,loader:null,done:false};
         backgrounds.set(el,s);
-        if(imageWatcher)imageWatcher.observe(el);
+        if(imageWatcher && !el.classList.contains('hero-slide')) imageWatcher.observe(el);
         else beginBackground(el);
       }
       function beginBackground(el){
@@ -2321,7 +2322,6 @@
           if(backgrounds.get(el)!==s || s.loader!==loader)return;
           clear(s);removeRetryControl(s);s.done=true;s.started=false;
           el.removeAttribute('data-image-retry-status');
-          el.dispatchEvent(new Event('background-photo-loaded'));
           if(url!==s.original){
             const css=getComputedStyle(el).backgroundImage;
             const esc=url.replace(/"/g,'%22');
@@ -2330,6 +2330,7 @@
               return found===s.original || found===s.lastSet ? `url("${esc}")` : match;
             });
           }
+          el.dispatchEvent(new Event('background-photo-loaded',{bubbles:true}));
         };
         loader.onerror=()=>scheduleBackgroundRetry(el,s);
         s.timeout=setTimeout(()=>scheduleBackgroundRetry(el,s),TIMEOUT_MS);
@@ -2340,9 +2341,10 @@
         clear(s);
         if(s.loader){s.loader.onload=s.loader.onerror=null;s.loader.src='';s.loader=null;}
         s.tries+=1;
-        if(s.tries>=MAX_TRIES){
+        if(s.tries>=MAX_TRIES || !isWebUrl(s.original)){
           s.started=false;
           el.setAttribute('data-image-retry-status','unavailable');
+          el.dispatchEvent(new Event('background-photo-unavailable',{bubbles:true}));
           manualControl(el,s,()=>{
             s.started=false;s.tries=0;s.done=false;
             el.setAttribute('data-image-retry-status','retrying');
@@ -3020,6 +3022,9 @@
       let outsideTop = window.scrollY > 240;
       let lastScrollY = window.scrollY;
       let bursting = false;
+      let loading = true;
+      const pending = new Set(slides);
+      const ready = new Set();
 
       // A proxima foto de destaque percorre a ordem CMS, mesmo apos reordenacoes.
       const last = slides.findIndex(el=>el.dataset.heroIdentity===heroGlimpseLastFinishIdentity);
@@ -3032,7 +3037,6 @@
         }
       };
       const setActive = (i, final=false) => {
-        prepareSlide(i);
         media.classList.toggle('hero-motion-settled',final);
         slides.forEach((slide,j)=>slide.classList.toggle('active', j===i));
       };
@@ -3041,21 +3045,27 @@
         if (timer !== null) clearTimeout(timer);
         timer = null;
       };
+      const scheduleBurst = () => {
+        timer=setTimeout(()=>{
+          timer=null;
+          runBurst();
+        },restingMs);
+      };
       const runBurst = () => {
-        if (stopped || !media.isConnected) return;
+        if (stopped || loading || ready.size<2 || !media.isConnected) return;
         cancelTimer();
         const run = generation;
         const previous = currentPhoto();
         let finish = nextFinish;
-        if (slides.length > 1 && finish === previous) finish=(finish+1)%slides.length;
+        while (finish===previous || !ready.has(slides[finish])) finish=(finish+1)%slides.length;
         nextFinish=(finish+1)%slides.length;
         bursting=true;
 
-        if (reducedMotion || slides.length===1) {
+        if (reducedMotion) {
           setActive(finish,true);
           heroGlimpseLastFinishIdentity=slides[finish].dataset.heroIdentity;
           bursting=false;
-          if (slides.length>1) timer=setTimeout(runBurst,restingMs);
+          scheduleBurst();
           return;
         }
 
@@ -3067,7 +3077,7 @@
         for(let step=1;step<slides.length;step++) {
           const i=(finish+step)%slides.length;
           const identity=slides[i].dataset.heroIdentity;
-          if (i===finish || visited.has(identity)) continue;
+          if (i===finish || !ready.has(slides[i]) || visited.has(identity)) continue;
           visited.add(identity);
           order.push(i);
         }
@@ -3075,21 +3085,19 @@
         if (!visited.has(lastIdentity)) order.push(finish);
         if (!order.length) {
           bursting=false;
-          timer=setTimeout(runBurst,restingMs);
+          scheduleBurst();
           return;
         }
         let frame=0;
         const flash=()=>{
           if (stopped || generation!==run || !media.isConnected) return;
           const final=frame===order.length-1;
-          prepareSlide(order[frame+1]);
-          prepareSlide(order[frame+2]);
           setActive(order[frame],final);
           if(final){
             bursting=false;
             heroGlimpseLastFinishIdentity=slides[order[frame]].dataset.heroIdentity;
             // Respeitar a pausa de 5,6s; nao disparar outra rajada sobreposta.
-            timer=setTimeout(runBurst,restingMs);
+            scheduleBurst();
             return;
           }
           const remaining=order.length-1-frame;
@@ -3111,17 +3119,28 @@
         lastScrollY=y;
       };
       window.addEventListener('scroll',onScroll,{passive:true});
-      slides[0].addEventListener('background-photo-loaded',()=>{
-        if (stopped || bursting || slides.length<2) return;
-        const finish = nextFinish || 1;
-        prepareSlide(reducedMotion ? finish : (finish+1)%slides.length);
-        if (!reducedMotion) prepareSlide((finish+2)%slides.length);
-      },{once:true});
-      timer=setTimeout(runBurst,restingMs);
+      const onPhotoSettled = event => {
+        const slide = event.target;
+        if (!slides.includes(slide)) return;
+        const firstResult = pending.delete(slide);
+        if (event.type==='background-photo-loaded') {
+          ready.add(slide);
+          if (!ready.has(slides[currentPhoto()])) setActive(slides.indexOf(slide));
+        } else {
+          ready.delete(slide);
+        }
+        if (firstResult && slide===slides[0]) slides.forEach((_,i)=>prepareSlide(i));
+        if (loading && pending.size===0) loading=false;
+        if (!loading && ready.size>1 && !bursting && timer===null) scheduleBurst();
+      };
+      media.addEventListener('background-photo-loaded',onPhotoSettled);
+      media.addEventListener('background-photo-unavailable',onPhotoSettled);
       return () => {
         stopped=true;
         cancelTimer();
         window.removeEventListener('scroll',onScroll);
+        media.removeEventListener('background-photo-loaded',onPhotoSettled);
+        media.removeEventListener('background-photo-unavailable',onPhotoSettled);
         media.classList.remove('hero-motion-settled');
         media.dataset.bound='';
       };
