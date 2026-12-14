@@ -19,12 +19,12 @@
   <meta property="og:title" content="Confidence Construtora | Obras e engenharia na Bahia" />
   <meta property="og:description" content="Confidence Construtora: obras de construção, reforma e infraestrutura na Bahia. Conheça projetos, registros de execução e serviços de engenharia." />
   <meta property="og:url" content="https://construtoraconfidence.com/" />
-  <meta property="og:image" content="https://construtoraconfidence.com/assets/uploads/2026/2026-10-10T01-32-20-353Z-whatsapp-image-2026-09-30-at-11.14.13.jpeg?v=075d93e0db64e5746f870e76d9f368488a496d21" />
+  <meta property="og:image" content="https://construtoraconfidence.com/assets/uploads/2026/2026-10-10T01-32-20-353Z-whatsapp-image-2026-09-30-at-11.14.13.jpeg?v=c6fcb237c1ff980c033effbf30f8f24d20a81415" />
   <meta property="og:image:alt" content="Obra documentada pela Confidence Construtora" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Confidence Construtora | Obras e engenharia na Bahia" />
   <meta name="twitter:description" content="Confidence Construtora: obras de construção, reforma e infraestrutura na Bahia. Conheça projetos, registros de execução e serviços de engenharia." />
-  <meta name="twitter:image" content="https://construtoraconfidence.com/assets/uploads/2026/2026-10-10T01-32-20-353Z-whatsapp-image-2026-09-30-at-11.14.13.jpeg?v=075d93e0db64e5746f870e76d9f368488a496d21" />
+  <meta name="twitter:image" content="https://construtoraconfidence.com/assets/uploads/2026/2026-10-10T01-32-20-353Z-whatsapp-image-2026-09-30-at-11.14.13.jpeg?v=c6fcb237c1ff980c033effbf30f8f24d20a81415" />
   <script type="application/ld+json">[{"@context":"https://schema.org","@type":"GeneralContractor","@id":"https://construtoraconfidence.com/#empresa","name":"Confidence Construtora","url":"https://construtoraconfidence.com/","logo":"https://construtoraconfidence.com/assets/branding/logo-confidence-horizontal.png","description":"Construtora com atuação em obras, infraestrutura e serviços de engenharia na Bahia.","telephone":"(77) 99824-3876","email":"comercial@construtoraconfidence.com","address":{"@type":"PostalAddress","streetAddress":"Av. Juracy Magalhães, 3340","addressLocality":"Vitória da Conquista","addressRegion":"BA","addressCountry":"BR"}},{"@context":"https://schema.org","@type":"WebSite","@id":"https://construtoraconfidence.com/#website","url":"https://construtoraconfidence.com/","name":"Confidence Construtora","inLanguage":"pt-BR","publisher":{"@id":"https://construtoraconfidence.com/#empresa"}}]</script>
   <!-- /SEO_CONFIDENCE_V1 -->
   <style>
@@ -2145,6 +2145,8 @@
       .hero .hero-identity-stage { margin-bottom:clamp(36px, 7vh, 72px); }
     }
   </style>
+  <link rel="stylesheet" href="assets/photo-zoom.css">
+  <script type="module" src="assets/photo-zoom.js"></script>
 </head>
 <body>
   <site-shell></site-shell>
@@ -2319,6 +2321,7 @@
           if(backgrounds.get(el)!==s || s.loader!==loader)return;
           clear(s);removeRetryControl(s);s.done=true;s.started=false;
           el.removeAttribute('data-image-retry-status');
+          el.dispatchEvent(new Event('background-photo-loaded'));
           if(url!==s.original){
             const css=getComputedStyle(el).backgroundImage;
             const esc=url.replace(/"/g,'%22');
@@ -2985,13 +2988,23 @@
       // A lista e filtrada por conteudo: reuploads do mesmo blob aparecem uma so vez.
       const heroPhotos = heroSlidesFromWorks();
       media.replaceChildren();
+      const openingPhoto = heroPhotos[0]?.image;
+      if (openingPhoto) {
+        const preload = document.createElement('link');
+        preload.rel = 'preload';
+        preload.as = 'image';
+        preload.href = openingPhoto;
+        preload.setAttribute('fetchpriority','high');
+        for (const event of ['load','error']) preload.addEventListener(event,()=>preload.remove(),{once:true});
+        document.head.append(preload);
+      }
       heroPhotos.forEach((photo,index)=>{
         const el = document.createElement('div');
         el.className = `hero-slide${index === 0 ? ' active' : ''}`;
         el.setAttribute('data-cms-background','');
         el.setAttribute('aria-hidden','true');
         el.dataset.heroIdentity = heroPhotoIdentity(photo.image);
-        el.style.backgroundImage = `url(${JSON.stringify(photo.image)})`;
+        if (index===0) el.style.backgroundImage = `url(${JSON.stringify(photo.image)})`;
         media.appendChild(el);
       });
       const slides = [...media.querySelectorAll('.hero-slide')];
@@ -3012,7 +3025,14 @@
       const last = slides.findIndex(el=>el.dataset.heroIdentity===heroGlimpseLastFinishIdentity);
       let nextFinish = (last + 1) % slides.length;
       const currentPhoto = () => slides.findIndex(el=>el.classList.contains('active'));
+      const prepareSlide = i => {
+        const slide = slides[i];
+        if (slide && !slide.style.backgroundImage) {
+          slide.style.backgroundImage = `url(${JSON.stringify(heroPhotos[i].image)})`;
+        }
+      };
       const setActive = (i, final=false) => {
+        prepareSlide(i);
         media.classList.toggle('hero-motion-settled',final);
         slides.forEach((slide,j)=>slide.classList.toggle('active', j===i));
       };
@@ -3062,6 +3082,8 @@
         const flash=()=>{
           if (stopped || generation!==run || !media.isConnected) return;
           const final=frame===order.length-1;
+          prepareSlide(order[frame+1]);
+          prepareSlide(order[frame+2]);
           setActive(order[frame],final);
           if(final){
             bursting=false;
@@ -3089,7 +3111,13 @@
         lastScrollY=y;
       };
       window.addEventListener('scroll',onScroll,{passive:true});
-      runBurst();
+      slides[0].addEventListener('background-photo-loaded',()=>{
+        if (stopped || bursting || slides.length<2) return;
+        const finish = nextFinish || 1;
+        prepareSlide(reducedMotion ? finish : (finish+1)%slides.length);
+        if (!reducedMotion) prepareSlide((finish+2)%slides.length);
+      },{once:true});
+      timer=setTimeout(runBurst,restingMs);
       return () => {
         stopped=true;
         cancelTimer();
@@ -3464,7 +3492,7 @@
       }
       render(){
         this.innerHTML=`<div class="works-head"><div><div class="eyebrow">Nossas obras</div><h2 class="title">Obras que carregam nossa assinatura.</h2></div><div class="works-count">${WORKS.length} obras selecionadas</div></div>
-        <div class="works-scatter"><svg class="works-network" viewBox="0 0 1200 620" preserveAspectRatio="none" aria-hidden="true"><path d="M150 250 C 260 226, 330 220, 465 195"></path><path d="M470 195 C 610 180, 720 188, 845 240"></path><path d="M250 430 C 360 395, 450 382, 580 365"></path><path d="M600 362 C 735 362, 840 390, 970 430"></path><path d="M468 200 C 500 248, 532 280, 595 338"></path><path d="M842 242 C 786 286, 736 314, 650 356"></path><circle cx="150" cy="250" r="5"></circle><circle cx="470" cy="195" r="5"></circle><circle cx="845" cy="240" r="5"></circle><circle cx="250" cy="430" r="5"></circle><circle cx="600" cy="362" r="5"></circle><circle cx="970" cy="430" r="5"></circle></svg><div class="works-grid">${WORKS.map(work=>`<article class="work-card" data-work="${escapeHTML(work.slug)}" role="link" tabindex="0" aria-label="Abrir ${escapeHTML(work.name)}"><img src="${escapeHTML(work.cover)}" alt="${escapeHTML(work.name)}">${cmsCardActions('work',work.slug)}<span class="work-arrow">↗</span><div class="work-card-content"><div class="work-city">${escapeHTML(work.city)} · ${escapeHTML(work.type)}</div><h3>${escapeHTML(work.name)}</h3></div></article>`).join('')}<button class="cms-work-add-card" type="button" data-cms-add-work aria-label="Adicionar nova obra"><span class="cms-work-add-plus">+</span><strong>Adicionar obra</strong><span>Abra uma página guiada e clique nos campos para preencher.</span></button></div></div>
+        <div class="works-scatter"><svg class="works-network" viewBox="0 0 1200 620" preserveAspectRatio="none" aria-hidden="true"><path d="M150 250 C 260 226, 330 220, 465 195"></path><path d="M470 195 C 610 180, 720 188, 845 240"></path><path d="M250 430 C 360 395, 450 382, 580 365"></path><path d="M600 362 C 735 362, 840 390, 970 430"></path><path d="M468 200 C 500 248, 532 280, 595 338"></path><path d="M842 242 C 786 286, 736 314, 650 356"></path><circle cx="150" cy="250" r="5"></circle><circle cx="470" cy="195" r="5"></circle><circle cx="845" cy="240" r="5"></circle><circle cx="250" cy="430" r="5"></circle><circle cx="600" cy="362" r="5"></circle><circle cx="970" cy="430" r="5"></circle></svg><div class="works-grid">${WORKS.map(work=>`<article class="work-card" data-work="${escapeHTML(work.slug)}" role="link" tabindex="0" aria-label="Abrir ${escapeHTML(work.name)}"><img src="${escapeHTML(work.cover)}" alt="${escapeHTML(work.name)}" loading="lazy">${cmsCardActions('work',work.slug)}<span class="work-arrow">↗</span><div class="work-card-content"><div class="work-city">${escapeHTML(work.city)} · ${escapeHTML(work.type)}</div><h3>${escapeHTML(work.name)}</h3></div></article>`).join('')}<button class="cms-work-add-card" type="button" data-cms-add-work aria-label="Adicionar nova obra"><span class="cms-work-add-plus">+</span><strong>Adicionar obra</strong><span>Abra uma página guiada e clique nos campos para preencher.</span></button></div></div>
         ${this.workEditSlug && WORKS.some(w=>w.slug===this.workEditSlug) ? (()=>{
           const work=WORKS.find(w=>w.slug===this.workEditSlug);
           return `<form class="cms-work-edit-panel" data-cms-work-edit-form onsubmit="return false" aria-label="Editar informações da obra">
@@ -5248,7 +5276,7 @@
         this.carouselIndices.set(String(id),selected);
         carousel.querySelectorAll('[data-record-slide]').forEach((el,i)=>{
           const active=i===selected;el.classList.toggle('is-active',active);el.setAttribute('aria-hidden',String(!active));
-          el.querySelector('img')?.setAttribute('loading',active?'eager':'lazy');
+          if (active) el.querySelector('img')?.setAttribute('loading','eager');
         });
         carousel.querySelectorAll('[data-record-carousel-thumb]').forEach((el,i)=>{
           const active=i===selected;el.classList.toggle('is-active',active);
@@ -5336,7 +5364,7 @@
       }
       carouselPointerDown(e){
         const viewport=e.target.closest('[data-record-carousel-viewport]');
-        if(!viewport || e.target.closest('button,input') || this.pointerGesture)return;
+        if(!viewport || viewport.hasAttribute('data-zoom-active') || e.target.closest('button,input') || this.pointerGesture)return;
         const id=viewport.dataset.recordCarouselViewport,index=this.selectedIndex(id);
         const adjusting=viewport.classList.contains('is-adjusting') && !!cmsState.token;
         if(!adjusting && e.pointerType==='mouse')return;
@@ -5579,7 +5607,7 @@
           <section class="detail-workspace">
             <div class="detail-gallery-panel" aria-label="Galeria de imagens da obra">
               <div class="detail-gallery-grid">
-                ${gallery.map((src,i)=>`<figure class="detail-gallery-item"><img src="${escapeHTML(src)}" alt="${escapeHTML(work.name)} — foto ${i+1}"><span class="detail-gallery-index">${String(i+1).padStart(2,'0')}</span></figure>`).join('')}
+                ${gallery.map((src,i)=>`<figure class="detail-gallery-item" data-photo-zoom><img src="${escapeHTML(src)}" alt="${escapeHTML(work.name)} — foto ${i+1}" fetchpriority="${i===0?'high':'auto'}"><span class="detail-gallery-index">${String(i+1).padStart(2,'0')}</span></figure>`).join('')}
               </div>
             </div>
             <aside class="detail-sidebar" aria-label="Informações da obra">
@@ -5678,8 +5706,8 @@
                     </div>
                     <figure class="service-journey-visual">
                       <div class="service-record-carousel" data-record-carousel="${escapeHTML(activity.id)}" role="group" aria-label="Fotos do registro ${i+1}: ${escapeHTML(activity.title)}">
-                        <div class="service-record-viewport" data-record-carousel-viewport="${escapeHTML(activity.id)}" tabindex="0" aria-label="Imagem principal. Use as setas para navegar pelas fotos.">
-                          ${(activity.images||[]).length ? (activity.images||[]).map((src,j)=>`<div class="service-record-slide${j===(this.selectedIndex(activity.id))?' is-active':''}" data-record-slide="${j}" aria-hidden="${j!==this.selectedIndex(activity.id)}"><img src="${escapeHTML(src)}" alt="${escapeHTML(work.name)}: ${escapeHTML(activity.title)}, foto ${j+1}" style="object-position:${clampImagePosition(activity.imagePositions?.[j]?.x)}% ${clampImagePosition(activity.imagePositions?.[j]?.y)}%" loading="${j===this.selectedIndex(activity.id)?'eager':'lazy'}"><button class="cms-record-image-remove" type="button" data-record-extra-remove="${escapeHTML(activity.id)}" data-record-extra-index="${j}" aria-label="Remover foto ${j+1}">×</button></div>`).join('') : `<div class="service-record-empty">Nenhuma imagem neste registro</div>`}
+                        <div class="service-record-viewport" ${(activity.images||[]).length?'data-photo-zoom':''} data-record-carousel-viewport="${escapeHTML(activity.id)}" tabindex="0" aria-label="Imagem principal. Use as setas para navegar pelas fotos.">
+                          ${(activity.images||[]).length ? (activity.images||[]).map((src,j)=>`<div class="service-record-slide${j===(this.selectedIndex(activity.id))?' is-active':''}" data-record-slide="${j}" aria-hidden="${j!==this.selectedIndex(activity.id)}"><img src="${escapeHTML(src)}" alt="${escapeHTML(work.name)}: ${escapeHTML(activity.title)}, foto ${j+1}" style="object-position:${clampImagePosition(activity.imagePositions?.[j]?.x)}% ${clampImagePosition(activity.imagePositions?.[j]?.y)}%" loading="lazy"><button class="cms-record-image-remove" type="button" data-record-extra-remove="${escapeHTML(activity.id)}" data-record-extra-index="${j}" aria-label="Remover foto ${j+1}">×</button></div>`).join('') : `<div class="service-record-empty">Nenhuma imagem neste registro</div>`}
                           ${(activity.images||[]).length>1?`<button class="service-record-nav prev" type="button" data-record-carousel-nav="${escapeHTML(activity.id)}" data-direction="-1" aria-label="Foto anterior">‹</button><button class="service-record-nav next" type="button" data-record-carousel-nav="${escapeHTML(activity.id)}" data-direction="1" aria-label="Próxima foto">›</button>`:''}
                           <span class="service-record-count" data-record-carousel-count aria-live="polite">${(activity.images||[]).length?this.selectedIndex(activity.id)+1:0} / ${(activity.images||[]).length}</span>
                           <figcaption class="service-journey-caption"><span>${String(i+1).padStart(2,'0')} · Registro da obra</span><span>${escapeHTML(work.type)}</span></figcaption>
@@ -5705,7 +5733,7 @@
           </section>
 
           <section class="detail-endcap">
-            <img class="detail-endcap-bg" src="${escapeHTML(endPhoto)}" alt="">
+            <img class="detail-endcap-bg" src="${escapeHTML(endPhoto)}" alt="" loading="lazy">
             <div class="detail-endcap-inner">
               <div class="eyebrow light">Confidence Construtora</div>
               <h2>Cada registro compõe a entrega.</h2>

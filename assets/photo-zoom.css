@@ -1,0 +1,39 @@
+[data-photo-zoom] { position: relative; }
+[data-zoom-active] { touch-action: none !important; cursor: crosshair; }
+[data-zoom-active] > img { transform: none !important; filter: none !important; }
+.photo-zoom-toggle {
+  position: absolute;
+  z-index: 5;
+  top: 12px;
+  right: 12px;
+  min-width: 56px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid #cddce6;
+  border-radius: 7px;
+  background: #082d4c;
+  color: white;
+  font: 700 14px/1.2 Inter, "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+.photo-zoom-toggle[aria-pressed="true"] { background: #fff; color: #082d4c; }
+.photo-zoom-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.photo-zoom-lens {
+  position: absolute;
+  z-index: 3;
+  width: min(148px, 55%);
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  outline: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 4px 16px #041d3480;
+  background: #082d4c no-repeat;
+  pointer-events: none;
+}
+.photo-zoom-lens[hidden] { display: none; }
+.service-record-viewport.is-adjusting .photo-zoom-toggle,
+.service-record-viewport.is-adjusting .photo-zoom-lens { display: none; }
+.static-photo-zoom > img { display: block; }
+.static-photo-zoom:has(> .hero) { margin-top: 26px; }
+.static-photo-zoom > .hero { margin-top: 0; }
+body.cms-editing .service-record-viewport > .photo-zoom-toggle { right: 56px; }

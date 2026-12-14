@@ -42,7 +42,7 @@ def safe_text(s,n=360):
 def jsonld(obj):
     return json.dumps(obj,ensure_ascii=False,separators=(',',':')).replace('</','<\\/')
 
-def head(title,description,url,cover,kind='website',schema=None):
+def head(title,description,url,cover,kind='website',schema=None,preload=''):
     cover = cover or logo_url
     return f'''<!doctype html><html lang="pt-BR"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -50,6 +50,9 @@ def head(title,description,url,cover,kind='website',schema=None):
 <title>{esc(title)}</title><meta name="description" content="{esc(description)}">
 <meta name="robots" content="index,follow,max-image-preview:large"><link rel="canonical" href="{esc(url)}">
 <link rel="icon" href="/assets/branding/logo-confidence-compacta.svg" type="image/svg+xml">
+{f'<link rel="preload" as="image" href="{esc(preload)}" fetchpriority="high">' if preload else ''}
+<link rel="stylesheet" href="/assets/photo-zoom.css">
+<script type="module" src="/assets/photo-zoom.js"></script>
 <meta property="og:type" content="{esc(kind)}"><meta property="og:locale" content="pt_BR">
 <meta property="og:site_name" content="{esc(name)}"><meta property="og:title" content="{esc(title)}">
 <meta property="og:description" content="{esc(description)}"><meta property="og:url" content="{esc(url)}">
@@ -122,9 +125,9 @@ for w in works:
         {'@type':'ListItem','position':1,'name':'Início','item':BASE},
         {'@type':'ListItem','position':2,'name':'Obras','item':BASE+'obras/'},
         {'@type':'ListItem','position':3,'name':title,'item':url}]}]
-    imgtag=f'<img class="hero" src="{esc(cover)}" alt="{esc(title)} em {esc(city)}" fetchpriority="high">' if cover else ''
+    imgtag=f'<div class="static-photo-zoom" data-photo-zoom><img class="hero" src="{esc(cover)}" alt="{esc(title)} em {esc(city)}" fetchpriority="high"></div>' if cover else ''
     activity_markup='<ul class="list">'+''.join(f'<li>{esc(x)}</li>' for x in descriptions)+'</ul>' if descriptions else '<p>Consulte a página interativa para ver os registros disponíveis desta obra.</p>'
-    more_photos=''.join(f'<img src="{esc(src)}" loading="lazy" alt="{esc(title)} — fotografia {i+1}">' for i,src in enumerate(photos[:12]))
+    more_photos=''.join(f'<div class="static-photo-zoom" data-photo-zoom><img src="{esc(src)}" loading="lazy" alt="{esc(title)} — fotografia {i+1}"></div>' for i,src in enumerate(photos[:12]))
     body=(f'<main><div class="eyebrow">Obras · {esc(city)} · {esc(state)}</div>'
           f'<h1>{esc(title)}</h1><p class="lead">{esc(summary)}</p>{imgtag}'
           f'<p><a class="cta" href="/#/obra/{esc(slug)}">Abrir galeria interativa e registros</a></p>'
@@ -132,7 +135,7 @@ for w in works:
           f'<section><h2>Registros fotográficos</h2><div class="photogrid">{more_photos}</div></section></main>')
     target=work_dir/slug
     target.mkdir(parents=True,exist_ok=True)
-    (target/'index.html').write_text(head(title+f' em {city} | Confidence Construtora',summary,url,image,schema=ld)+body+foot(),encoding='utf-8')
+    (target/'index.html').write_text(head(title+f' em {city} | Confidence Construtora',summary,url,image,schema=ld,preload=cover)+body+foot(),encoding='utf-8')
     entries.append((url,'0.7'))
     listing.append(f'<a class="card" href="/obras/{esc(slug)}/">'+
                    (f'<img src="{esc(cover)}" loading="lazy" alt="{esc(title)}">' if cover else '')+
